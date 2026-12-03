@@ -1,4 +1,4 @@
-export type AnswerCube = { title: string; summary: string; detail: string; emoji?: string; bullets?: string[]; stat?: { value: string; label: string }; link?: { label: string; url: string }; page?: { url: string; text: string }; timerSeconds?: number };
+export type AnswerCube = { title: string; summary: string; detail: string; emoji?: string; bullets?: string[]; stat?: { value: string; label: string }; link?: { label: string; url: string }; page?: { url: string; text: string }; timerSeconds?: number; sound?: import('./onyx-behavior').AmbientSound; citations?: { title: string; url: string }[] };
 export type CubePosition = { x: number; y: number; width: number };
 export type Landmark = { x: number; y: number; z: number };
 export function cubeArguments(input: unknown): AnswerCube[] {
@@ -12,6 +12,11 @@ export function cubeArguments(input: unknown): AnswerCube[] {
     const ln = c['link'] as Record<string, unknown> | null; if (ln && typeof ln['label'] === 'string' && typeof ln['url'] === 'string' && safeUrl(ln['url'])) out.link = { label: ln['label'].slice(0, 60), url: ln['url'] };
     const pg = c['page'] as Record<string, unknown> | null; if (pg && typeof pg['url'] === 'string' && safeUrl(pg['url']) && typeof pg['text'] === 'string') out.page = { url: pg['url'], text: pg['text'].slice(0, 6000) };
     const t = c['timer_seconds'] ?? c['timerSeconds']; if (typeof t === 'number' && Number.isInteger(t) && t > 0 && t <= 86400) out.timerSeconds = t;
+    if (c['sound'] === 'rain' || c['sound'] === 'ocean' || c['sound'] === 'wind') out.sound = c['sound'];
+    if (Array.isArray(c['citations'])) out.citations = c['citations'].flatMap((value: unknown) => {
+      if (!value || typeof value !== 'object' || !('title' in value) || !('url' in value) || typeof value.title !== 'string' || typeof value.url !== 'string' || !safeUrl(value.url)) return [];
+      return [{ title: value.title.slice(0, 100), url: value.url }];
+    }).slice(0, 4);
     return out;
   });
 }

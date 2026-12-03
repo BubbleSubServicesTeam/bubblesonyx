@@ -32,7 +32,12 @@ use the editor.
 ## ONYX additions
 - Accounts are required: `/` redirects signed-out visitors to `/auth`; per-user settings (voice, edges/orb display, proactive) live in `public.profiles` because they must follow the user across devices.
 - The Live voice is chosen per call via `/api/live?voice=` and validated against `LIVE_VOICES` on the server, because the voice is fixed per session and clients must not inject arbitrary values.
-- Proactive talk is a client `app.nudge` after 30s of silence, rate-limited in the relay (25s gap, 8 per call) so it cannot run up voice costs.
+- No interval-based proactive nudges; relay ignores legacy app.nudge and applies quiet state to voice delivery so silence is not a trigger.
 - Hand poses (point/knuckle/fist/open) and the 67 gesture are pure rules in `src/lib/gestures.ts`; a pose acts only after `IntentTracker` sees it held steadily on a near hand, so accidental movements are ignored.
 - Timer length is taken from the user's own words (`timerSecondsFromSpeech`) when present, overriding the model, because the model mis-sized timers.
 - Windows keep below `TOP_SAFE` so nothing hides under the top status bar.
+- Voice options share one browser-safe catalog used by settings and server validation to prevent mismatched choices.
+- Typed and spoken tasks share answerQuestion; authenticated typed calls return the same visible result format so tools work without microphone access.
+- Timers use deadline-based wall-clock seconds and retain their component identity across answers to avoid accelerated or restarted countdowns.
+- Tavily search runs server-side through its linked connector and carries verified source URLs into answer citations; no credentials enter browser code.
+- Ambient sounds are generated locally with Web Audio and stopped on unmount to avoid external media dependencies or paid generation.

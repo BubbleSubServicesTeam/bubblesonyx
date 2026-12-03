@@ -6,10 +6,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { EdgeGlow } from '@/components/onyx/EdgeGlow';
 
 export const Route = createFileRoute('/auth')({
-  head: () => ({ meta: [{ title: 'Sign in — ONYX' }, { name: 'description', content: 'Sign in or create your ONYX account.' }] }),
+  head: () => ({ meta: [{ title: 'Sign in — ONYX' }, { name: 'description', content: 'Sign in or create your ONYX account.' }, { property: 'og:title', content: 'Sign in — ONYX' }, { property: 'og:description', content: 'Your ONYX account, voice preferences, and personal workspace.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }),
   component: AuthPage,
 });
 
@@ -45,14 +44,11 @@ function AuthPage() {
     if (r.error) setMsg({ text: r.error.message ?? 'Sign-in failed', error: true });
   }
   return <main className="onyx-auth">
-    <EdgeGlow active level={0.12} listening />
-    <div className="onyx-auth-orb" aria-hidden="true"><span /><span /><span /></div>
     <section className="onyx-auth-card">
       <h1 className="onyx-wordmark">ONYX</h1>
-      <p className="onyx-tagline">Talk. Point. Draw. It listens.</p>
       <div className="onyx-tabs" role="tablist">
-        <button role="tab" aria-selected={mode === 'in'} onClick={() => { setMode('in'); setMsg(null); }}>Sign in</button>
-        <button role="tab" aria-selected={mode === 'up'} onClick={() => { setMode('up'); setMsg(null); }}>Create account</button>
+        <Button variant="ghost" role="tab" aria-selected={mode === 'in'} onClick={() => { setMode('in'); setMsg(null); }}>Sign in</Button>
+        <Button variant="ghost" role="tab" aria-selected={mode === 'up'} onClick={() => { setMode('up'); setMsg(null); }}>Create account</Button>
       </div>
       <form onSubmit={submit} className="grid gap-3">
         {mode === 'up' && <div className="grid gap-1.5"><Label htmlFor="name">Name</Label><Input id="name" value={name} onChange={e => setName(e.target.value)} placeholder="What should ONYX call you?" /></div>}

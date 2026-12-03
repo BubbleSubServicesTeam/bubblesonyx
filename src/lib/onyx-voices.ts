@@ -1,0 +1,18 @@
+export const ONYX_VOICES = [
+  { id: 'marin', label: 'Marin — warm, natural' },
+  { id: 'cedar', label: 'Cedar — calm, deep' },
+  { id: 'cinder', label: 'Cinder — Southern U.S., male' },
+  { id: 'delta', label: 'Delta — Southern U.S., female' },
+  { id: 'gleam', label: 'Gleam — American, female' },
+  { id: 'meridian', label: 'Meridian — American, male' },
+  { id: 'vesper', label: 'Vesper — British, male' },
+  { id: 'quartz', label: 'Quartz — Australian, female' },
+  { id: 'ripple', label: 'Ripple — Australian, male' },
+  { id: 'willow', label: 'Willow — Irish, female' },
+  { id: 'stone', label: 'Stone — Irish, male' },
+  { id: 'beacon', label: 'Beacon — Filipino, male' },
+  { id: 'alloy', label: 'Alloy' }, { id: 'ash', label: 'Ash' },
+  { id: 'ballad', label: 'Ballad' }, { id: 'coral', label: 'Coral' },
+  { id: 'echo', label: 'Echo' }, { id: 'sage', label: 'Sage' },
+  { id: 'shimmer', label: 'Shimmer' }, { id: 'verse', label: 'Verse' },
+] as const;

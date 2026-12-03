@@ -17,7 +17,28 @@ export function parseWebSources(body: unknown): WebSource[] {
     return [{ url, title: typeof r?.['title'] === 'string' ? r['title'].slice(0, 100) : new URL(url).hostname, description: typeof r?.['description'] === 'string' ? r['description'].slice(0, 500) : 'Source page', text: typeof r?.['markdown'] === 'string' ? pageExcerpt(r['markdown']) : '' }];
   }).slice(0, 3);
 }
+export function parseTavilySources(body: unknown): WebSource[] {
+  const rows = record(body)?.['results'];
+  if (!Array.isArray(rows)) throw new Error('Tavily returned an invalid search response');
+  return rows.flatMap((row: unknown) => {
+    const r = record(row), url = r?.['url'];
+    if (typeof url !== 'string' || !safeUrl(url)) return [];
+    const content = typeof r?.['content'] === 'string' ? r['content'] : '';
+    return [{ url, title: typeof r?.['title'] === 'string' ? r['title'].slice(0, 100) : new URL(url).hostname,
+      description: content.slice(0, 500), text: pageExcerpt(typeof r?.['raw_content'] === 'string' ? r['raw_content'] : content) }];
+  }).slice(0, 4);
+}
 export async function searchWeb(query: string, signal: AbortSignal): Promise<WebSource[]> {
+  if (!query.trim() || query.length > 400) throw new Error('Invalid search query');
+  const tavily = process.env['UDC_TAVILY_API_KEY'], token = process.env['LOVABLE_API_KEY'];
+  if (tavily && token) {
+    const response = await fetch('https://connector-gateway.lovable.dev/udc_tavily/search', {
+      method: 'POST', signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-Connection-Api-Key': tavily },
+      body: JSON.stringify({ query, search_depth: 'basic', max_results: 4, include_raw_content: 'markdown', include_answer: false }),
+    });
+    if (!response.ok) { const body = await response.text(); console.error(`ONYX Tavily [${response.status}]: ${body}`); throw new Error(`Tavily search failed [${response.status}]: ${body}`); }
+    return parseTavilySources(await response.json());
+  }
   const key = process.env['FIRECRAWL_API_KEY'], gatewayKey = process.env['LOVABLE_API_KEY'];
   if (!key || !gatewayKey) throw new Error('Live search is not connected');
   if (!query.trim() || query.length > 400) throw new Error('Invalid search query');
@@ -35,5 +56,5 @@ export async function searchWeb(query: string, signal: AbortSignal): Promise<Web
   return sources;
 }
 export function sourceCubes(sources: WebSource[]): AnswerCube[] {
-  return sources.map(s => ({ title: s.title, summary: s.description || 'Source page', detail: s.text || s.description || 'Open the source to read this page.', link: { label: 'View page', url: s.url }, page: { url: s.url, text: s.text } }));
+  return sources.map(s => ({ title: s.title, summary: s.description || 'Source page', detail: s.text || s.description || 'Open the source to read this page.', link: { label: 'View page', url: s.url }, page: { url: s.url, text: s.text }, citations: [{ title: s.title, url: s.url }] }));
 }

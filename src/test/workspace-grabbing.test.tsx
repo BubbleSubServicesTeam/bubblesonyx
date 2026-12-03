@@ -5,6 +5,8 @@ import type { LiveEvent } from '@/hooks/use-live-voice';
 
 const callbacks = vi.hoisted(() => ({ frame: (_frame: HandFrame) => {}, event: (_event: LiveEvent) => {}, clear: () => {} }));
 vi.mock('@/components/workspace/Orb', () => ({ Orb: () => null }));
+vi.mock('@tanstack/react-start', () => ({ useServerFn: () => vi.fn() }));
+vi.mock('@/lib/onyx-answer.functions', () => ({ askOnyx: vi.fn() }));
 vi.mock('@/hooks/use-camera-gestures', async () => {
   const { useRef } = await import('react');
   return { useCameraGestures: (onFrame: (frame: HandFrame) => void, _snap: () => void, _armed: boolean, clear: () => void) => {
@@ -46,21 +48,23 @@ function frame(points: HandFrame['points']) {
 describe('workspace finger grabbing', () => {
   it('moves with the second hand, survives reorder, then releases', () => {
     const cube = setup();
+    const originalX = parseFloat(cube.style.left), originalY = parseFloat(cube.style.top);
     const left = { id: 'Left', x: 0.8, y: 0.5, pinch: false };
     frame([left, { id: 'Right', x: 0.1, y: 0.2, pinch: true }]);
     frame([{ id: 'Right', x: 0.2, y: 0.3, pinch: true }, left]);
-    expect(cube.style.left).toBe('118px'); expect(cube.style.top).toBe('160px');
+    expect(parseFloat(cube.style.left)).toBe(originalX + 90); expect(parseFloat(cube.style.top)).toBe(originalY + 60);
     frame([{ id: 'Right', x: 0.2, y: 0.3, pinch: false }, left]);
     frame([{ id: 'Right', x: 0.4, y: 0.5, pinch: false }, left]);
-    expect(cube.style.left).toBe('118px');
+    expect(parseFloat(cube.style.left)).toBe(originalX + 90);
   });
   it('grabs the resize handle instead of consuming its pinch as a button click', () => {
     const cube = setup();
+    const originalWidth = parseFloat(cube.style.width);
     const handle = screen.getByRole('button', { name: 'Resize point' });
     Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: vi.fn(() => handle) });
     frame([{ id: 'Left', x: 0.3, y: 0.3, pinch: true }]);
     frame([{ id: 'Left', x: 0.4, y: 0.3, pinch: true }]);
-    expect(cube.style.width).toBe('350px');
+    expect(parseFloat(cube.style.width)).toBe(originalWidth + 90);
   });
   it('opens a retrieved page with a pinch and clears it with a wave', () => {
     setup();

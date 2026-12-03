@@ -4,8 +4,8 @@
 - [x] Black & white edge glow / black orb setting, voice choice, proactive check-ins
 - [x] Point-to-resize, knuckle draw, fist idle, 67 gesture, intent gating, timer fix, top cut-off fix
 - [x] Existing Firecrawl web search linked
-- [ ] Pure black background and unclipped sign-in/settings
-- [ ] Expanded voice choices with Southern male identified
-- [ ] Visible answers, accurate timers, cited Tavily search
-- [ ] Ambient sounds and meaningful-only proactive speech with quiet control
+- [x] Pure black background and unclipped sign-in/settings
+- [x] Expanded voice choices with Southern male identified
+- [x] Visible answers, accurate timers, cited Tavily search
+- [x] Ambient sounds and meaningful-only proactive speech with quiet control
 - [ ] Verify real voice, camera gestures on a real device (sandbox has no camera/mic)

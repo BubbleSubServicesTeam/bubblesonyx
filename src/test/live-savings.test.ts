@@ -64,6 +64,11 @@ describe('Automatic voice savings', () => {
     await vi.advanceTimersByTimeAsync(0);
     async function event(data: object) { receive(data); await vi.advanceTimersByTimeAsync(0); }
     await event({ type: 'gateway.session.created', session: { id: 'session' } });
+    clientMessage(JSON.stringify({ type: 'app.ready' }));
+    const commandsBefore = session.send.mock.calls.length;
+    clientMessage(JSON.stringify({ type: 'app.nudge' }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(session.send.mock.calls.length).toBe(commandsBefore);
     await event({ type: 'session.input_transcript.delta', delta: 'What is gravity?', start_ms: 0, end_ms: 100 });
     await event({ type: 'session.delegation.created', delegation: { id: 'one', target: 'client' }, offset_ms: 100 });
     await vi.advanceTimersByTimeAsync(300);

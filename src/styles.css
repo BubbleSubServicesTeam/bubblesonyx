@@ -386,7 +386,7 @@ body { font-family: var(--font-body); }
 /* ===== ONYX: monochrome look ===== */
 :root { --orb-mint: #6b6b6b; --orb-pearl: #ffffff; --orb-ink: #030303; }
 .bare-stage, .onyx-auth, .onyx-loading {
-  --background: oklch(0.08 0 0); --foreground: oklch(0.97 0 0); --primary: oklch(0.97 0 0); --primary-foreground: oklch(0.1 0 0);
+  --background: oklch(0 0 0); --foreground: oklch(0.97 0 0); --primary: oklch(0.97 0 0); --primary-foreground: oklch(0.1 0 0);
   --muted-foreground: oklch(0.68 0 0); --border: oklch(1 0 0 / 14%); --input: oklch(1 0 0 / 18%); --ring: oklch(0.9 0 0);
   --workspace-glass: oklch(0.12 0 0 / 82%); --workspace-rose: oklch(0.8 0 0); --workspace-amber: oklch(0.6 0 0);
   font-family: 'DM Sans', sans-serif;
@@ -439,7 +439,7 @@ body { font-family: var(--font-body); }
 
 /* Sign-in page */
 .onyx-loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--background); }
-.onyx-auth { position: relative; min-height: 100dvh; display: grid; place-items: center; padding: 32px 16px; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, oklch(0.18 0 0), oklch(0.05 0 0) 70%); color: var(--foreground); }
+.onyx-auth { position: relative; min-height: 100dvh; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; padding: max(32px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); overflow: auto; background: var(--background); color: var(--foreground); }
 .onyx-auth .edge-glow { position: fixed; }
 .onyx-auth-orb { position: absolute; top: 50%; left: 50%; width: min(720px, 140vw); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; }
 .onyx-auth-orb span { position: absolute; inset: 0; border-radius: 50%; }
@@ -448,8 +448,8 @@ body { font-family: var(--font-body); }
 .onyx-auth-orb span:nth-child(3) { inset: 18%; border: 1px dashed oklch(1 0 0 / 6%); animation: edge-turn-r 45s linear infinite reverse; }
 @keyframes orb-float { 50% { transform: translateY(-14px) scale(1.015); } }
 @keyframes edge-turn-r { to { transform: rotate(360deg); } }
-.onyx-auth-card { position: relative; z-index: 2; width: min(400px, 100%); padding: 32px 28px; border-radius: 24px; border: 1px solid oklch(1 0 0 / 12%); background: oklch(0.09 0 0 / 60%); backdrop-filter: blur(28px) saturate(140%); box-shadow: 0 30px 80px oklch(0 0 0 / 60%), inset 0 1px 0 oklch(1 0 0 / 10%); display: grid; gap: 18px; }
-.onyx-wordmark { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 52px; letter-spacing: .32em; text-align: center; padding-left: .32em; background: linear-gradient(100deg, #555 20%, #fff 45%, #555 70%); background-size: 250% 100%; background-clip: text; color: transparent; animation: shine 5s linear infinite; }
+.onyx-auth-card { position: relative; z-index: 2; width: min(400px, 100%); margin-block: auto; flex-shrink: 0; padding: 24px 12px; display: grid; gap: 18px; }
+.onyx-wordmark { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 52px; letter-spacing: 0; text-align: center; color: var(--foreground); line-height: 1.2; }
 @keyframes shine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 .onyx-tagline { text-align: center; margin-top: -10px; font-size: 13px; color: var(--muted-foreground); letter-spacing: .04em; }
 .onyx-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: oklch(1 0 0 / 6%); }
@@ -462,3 +462,34 @@ body { font-family: var(--font-body); }
 .onyx-or { display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .14em; }
 .onyx-or::before, .onyx-or::after { content: ''; flex: 1; height: 1px; background: oklch(1 0 0 / 12%); }
 .onyx-msg { font-size: 13px; text-align: center; color: var(--muted-foreground); } .onyx-msg.error { color: oklch(0.75 0.15 25); }
+.onyx-settings > * { flex-shrink: 0; }
+.onyx-settings { border-radius: 8px; }
+.voice-list button { height: auto; min-height: 38px; white-space: normal; justify-content: flex-start; }
+.voice-list button[aria-pressed=true], .voice-list button[aria-pressed=true]:hover { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.onyx-seg button { white-space: normal; height: auto; }
+.bare-stage .camera-layer { opacity: 0; }
+.answer-cube { border-radius: 8px; }
+.answer-cube:not(.expanded) { max-height: 280px; }
+.cube-citations { margin-top: 12px; font-size: 11px; display: grid; gap: 6px; }
+.cube-citations a { color: var(--foreground); text-decoration: underline; overflow-wrap: anywhere; }
+.cube-citations svg { display: inline; width: 12px; height: 12px; margin-left: 4px; }
+.cube-link { display: inline-flex; align-items: center; }
+.cube-content > p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.onyx-results { position: absolute; inset: 0 0 160px; overflow: auto; pointer-events: none; }
+.onyx-results > article { pointer-events: auto; }
+.onyx-tabs button[aria-selected=true] { background: var(--primary); color: var(--primary-foreground); }
+.onyx-tabs button[aria-selected=false] { background: transparent; color: var(--muted-foreground); }
+.ambient-player { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.ambient-player > svg { width: 16px; }
+.ambient-player input { width: 90px; accent-color: var(--foreground); }
+.onyx-composer { position: absolute; left: 50%; bottom: calc(94px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(440px, calc(100% - 32px)); display: flex; gap: 8px; z-index: 30; }
+.onyx-composer input { background: var(--background); color: var(--foreground); border-color: var(--border); }
+.onyx-progress { position: absolute; top: 64px; left: 24px; z-index: 30; font-size: 13px; color: var(--muted-foreground); }
+.onyx-clock { position: absolute; top: 25px; left: 24px; z-index: 30; font-size: 12px; color: var(--muted-foreground); }
+@media(max-width:640px) {
+  .bare-stage .status-pill, .bare-stage .status-pill:hover { position: absolute; left: 88px; right: 110px; transform: none; max-width: none; white-space: normal; font-size: 10px; padding: 7px; }
+  .onyx-clock { left: 12px; font-size: 11px; }
+  .talk-pill { padding: 12px 18px; white-space: normal; text-align: center; width: min(250px, calc(100% - 32px)); }
+  .onyx-composer { bottom: calc(94px + env(safe-area-inset-bottom)); }
+  .answer-cube:not(.expanded) { max-height: 230px; }
+}

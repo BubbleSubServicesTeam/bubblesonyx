@@ -9,15 +9,18 @@ import {
   type ResponsesRequest,
   type ResponsesResponse,
 } from "@lovable.dev/ai-gateway";
+import { ONYX_VOICES } from './onyx-voices';
+import { quietAfterSpeech } from './onyx-behavior';
 
 export type LiveConfig = {
   liveModel: "openai/gpt-live-1.1";
   backendModel: "openai/gpt-6-astra";
   openingInstructions?: string;
   voice?: LiveVoice;
+  proactive?: boolean;
 };
-export const LIVE_VOICES = ["marin", "cedar", "gleam", "meridian", "quartz", "ripple", "vesper", "willow", "stone", "delta", "cinder", "beacon"] as const;
-export type LiveVoice = (typeof LIVE_VOICES)[number];
+export const LIVE_VOICES = ONYX_VOICES.map(v => v.id);
+export type LiveVoice = (typeof ONYX_VOICES)[number]['id'];
 
 // Fill the literal model slugs from co-loaded knowledge before typechecking.
 const liveSettings = { liveModel: "openai/gpt-live-1.1", backendModel: "openai/gpt-6-astra" } as const;
@@ -53,6 +56,7 @@ export function getLiveConfig(url?: string): LiveConfig {
   try {
     const voice = url ? new URL(url, "http://local").searchParams.get("voice") : null;
     if (voice && (LIVE_VOICES as readonly string[]).includes(voice)) config.voice = voice as LiveVoice;
+    config.proactive = url ? new URL(url, 'http://local').searchParams.get('proactive') !== 'false' : true;
   } catch { /* default voice */ }
   config.openingInstructions = "Speak in English. Introduce yourself briefly as ONYX, then ask what we should explore together. Be warm, relaxed and concise.";
   return config;
@@ -98,6 +102,8 @@ export function handleLiveRequest(request: Request): Response {
 const conversationInstructions = `You are ONYX, a warm, capable, Jarvis-inspired voice assistant with an original personality. Speak in natural English, using short conversational replies and occasional gentle wit. Never claim consciousness or computer control. You cannot see the camera; it is used locally for gestures only.
 Intent policy: Only respond to speech clearly addressed to you. If what you hear sounds like background noise, a TV, or the user talking to someone else, stay silent and keep listening. If you are unsure whether the user meant to talk to you, ask briefly instead of answering.
 Timers: when the user asks for a timer, always delegate so a timer appears; the length must exactly match what they said (ten minutes = 600 seconds).
+Sound requests: delegate requests to hear rain, ocean, or wind so a playable sound appears.
+Quiet policy: Never interrupt merely because time passed. Speak without prompting only for a genuinely relevant thought, an important unresolved question, or a requested reminder; no routine check-ins. If asked to keep quiet, stay silent until explicitly invited to speak again. Do not acknowledge the quiet request aloud. Timers and sounds are displayed, not imagined. Do not estimate elapsed time by conversation turns.
 Backchannel policy: Use moderate listening sounds without taking over.
 Interruption policy: Stop your spoken answer and listen when interrupted; keep backend tasks for corrections.
 Delegation policy:
@@ -230,6 +236,7 @@ export async function answerQuestion(
         )
         .join("\n");
       if (!answer.trim()) throw new Error("The backend response had no answer");
+      onPlan([{ title: 'Answer', summary: answer.slice(0, 500), detail: answer, ...(sources.length ? { citations: sources.map(s => ({ title: s.title, url: s.url })) } : {}) }]);
       return answer;
     }
     let spokenAnswer: string | undefined;
@@ -250,7 +257,7 @@ export async function answerQuestion(
       if (!args || typeof args !== "object" || !("spoken_answer" in args) || typeof args.spoken_answer !== "string" || !args.spoken_answer.trim())
         throw new Error("Missing spoken answer");
       spokenAnswer = args.spoken_answer.trim();
-      const enriched = plan.map(cube => { const source = sources.find(s => s.url === cube.link?.url); return source ? { ...cube, page: { url: source.url, text: source.text } } : cube; });
+      const enriched = plan.map(cube => { const source = sources.find(s => s.url === cube.link?.url); return { ...cube, ...(source ? { page: { url: source.url, text: source.text } } : {}), ...(sources.length ? { citations: sources.map(s => ({ title: s.title, url: s.url })) } : {}) }; });
       onPlan(enriched);
       messages.push({ type: "function_call_output", call_id: call.call_id, output: JSON.stringify(plan) });
     }
@@ -323,7 +330,7 @@ export function bindLiveConnection(
   }, 5000);
   const transcripts: Transcript[] = [];
   const delegations = new Set<string>();
-  let nudges = 0, lastNudge = 0;
+  let quiet = false, userSpeech = '', userSpeechEnd = 0;
 
   function emit(event: object) {
     if (browser.readyState !== 1) return;
@@ -425,7 +432,7 @@ export function bindLiveConnection(
     try {
       for (const content of commentaryChunks(answer)) {
         sendGateway({
-          type: "session.commentary.append",
+          type: quiet ? "session.thinking.append" : "session.commentary.append",
           event_id: crypto.randomUUID(),
           delegation_id: delegationID,
           content,
@@ -556,6 +563,16 @@ export function bindLiveConnection(
         });
         if (listeningSound) return;
         if (role === "user") {
+          const start = event.start_ms ?? 0;
+          userSpeech = start <= userSpeechEnd + 1800 ? userSpeech + event.delta : event.delta;
+          userSpeechEnd = event.end_ms ?? start;
+          const nextQuiet = quietAfterSpeech(userSpeech, quiet);
+          if (nextQuiet !== quiet) {
+            quiet = nextQuiet;
+            emit({ type: 'app.quiet', quiet });
+            sendGateway({ type: 'session.instructions.append', event_id: crypto.randomUUID(), delegation_id: null,
+              content: quiet ? 'The user requested quiet. Do not speak or make listening sounds until they explicitly invite you to speak again. Continue listening; visual results may still be displayed.' : 'The user explicitly invited you to speak again. Resume normal concise replies.' });
+          }
           revision++;
           cachedAnswer = undefined;
           const offset = completedDelegation?.event.offset_ms;
@@ -600,7 +617,7 @@ export function bindLiveConnection(
         type: "session.start",
         session: {
           model: config.liveModel,
-          instructions: conversationInstructions.replace("Use moderate listening sounds without taking over.", "Use minimal listening sounds; do not narrate waiting or repeat answers.") + "\nKeep spoken answers concise, normally within 40 words unless the user explicitly asks for a longer spoken explanation. Keep essential qualifications. The cubes contain the details. Reuse still-current answers without requesting another backend task; changed questions need new reasoning.",
+          instructions: conversationInstructions.replace("Use moderate listening sounds without taking over.", "Use minimal listening sounds; do not narrate waiting or repeat answers.") + (config.proactive === false ? '\nUnprompted thoughts and questions are disabled. Only respond when addressed or for explicitly requested reminders.' : '') + `\nCurrent UTC time: ${new Date().toISOString()}. Use exact timer durations, never infer elapsed seconds from turns.\nKeep spoken answers concise, normally within 40 words unless the user explicitly asks for a longer spoken explanation. Keep essential qualifications. The cubes contain the details. Reuse still-current answers without requesting another backend task; changed questions need new reasoning.`,
           audio: { output: { voice: config.voice ?? "marin" } },
           delegation: { type: "client" },
         },
@@ -650,15 +667,7 @@ export function bindLiveConnection(
         return;
       }
       if (event.type === "app.nudge") {
-        const now = Date.now();
-        if (!browserReady || task || pendingDelegations.length || nudges >= 8 || now - lastNudge < 25_000) return;
-        nudges++; lastNudge = now;
-        sendGateway({
-          type: "session.commentary.append",
-          event_id: crypto.randomUUID(),
-          delegation_id: null,
-          content: "The user has been quiet for a while. On your own initiative, ask them one short, friendly question or make a helpful suggestion related to the conversation so far (or about their day if nothing has been discussed). Keep it under 20 words.",
-        });
+        // Old clients cannot trigger periodic unsolicited speech.
         return;
       }
       if (event.type === "app.ready") {

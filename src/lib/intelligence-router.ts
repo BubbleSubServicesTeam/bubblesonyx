@@ -1,6 +1,8 @@
 import { directMath, formatNumber } from './local-math';
 import { safeUrl, type AnswerCube } from './workspace-rules';
 import type { ResponsesInputItem } from '@lovable.dev/ai-gateway';
+import { timerSecondsFromSpeech } from './gestures';
+import { soundFromSpeech } from './onyx-behavior';
 
 export type Answer = { speech: string; cubes: AnswerCube[] };
 export type RouteDecision = { kind: 'answer'; answer: Answer } | { kind: 'search'; query: string } | { kind: 'cloud'; effort: 'low' | 'medium' };
@@ -9,6 +11,8 @@ const point = (title: string, summary: string, detail = summary): Answer => ({ s
 /** Only complete, unambiguous commands are handled without language-model inference. */
 export function routeIntelligence(text: string, now = new Date()): RouteDecision {
   const clean = text.trim().replace(/[.!?]+$/, '');
+  const sound = soundFromSpeech(clean);
+  if (sound) return { kind: 'answer', answer: { speech: `Here are ${sound} sounds.`, cubes: [{ title: `${sound[0]?.toUpperCase()}${sound.slice(1)} sounds`, summary: 'Ready to play', detail: 'Ambient soundscape.', sound }] } };
   const math = directMath(clean);
   if (math !== null) return { kind: 'answer', answer: point('Calculation', math, `${clean} = ${math}`) };
   const conversion = /^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*(km|kilometers|miles|kg|kilograms|pounds|lbs|celsius|fahrenheit)\s+(?:to|in)\s+(km|kilometers|miles|kg|kilograms|pounds|lbs|celsius|fahrenheit)$/i.exec(clean);
@@ -21,11 +25,8 @@ export function routeIntelligence(text: string, now = new Date()): RouteDecision
   }
   if (/^(?:what is |what's |show )?(?:the )?(?:current )?(?:utc time|time in utc)$/i.test(clean)) return { kind: 'answer', answer: point('UTC time', `${now.toISOString().slice(11, 19)} UTC`) };
   if (/^(?:what is |what's |show )?(?:the )?(?:current )?(?:utc date|date in utc)$/i.test(clean)) return { kind: 'answer', answer: point('UTC date', now.toISOString().slice(0, 10)) };
-  const timer = /^(?:set|start|make)(?: me)? (?:a )?(\d+)\s*(second|minute|hour)s? timer$/i.exec(clean);
-  if (timer) {
-    const seconds = Number(timer[1]) * (timer[2]?.toLowerCase() === 'hour' ? 3600 : timer[2]?.toLowerCase() === 'minute' ? 60 : 1);
-    if (seconds > 0 && seconds <= 86400) return { kind: 'answer', answer: { speech: 'Your timer is ready. Press Start when you’re ready.', cubes: [{ title: 'Timer', summary: `${timer[1]} ${timer[2]} timer`, detail: 'Ready to start.', timerSeconds: seconds }] } };
-  }
+  const seconds = timerSecondsFromSpeech(clean);
+  if (seconds && /\b(set|start|make|remind)\b/i.test(clean)) return { kind: 'answer', answer: { speech: 'Your timer is starting on screen.', cubes: [{ title: /remind/i.test(clean) ? 'Reminder' : 'Timer', summary: clean, detail: 'Countdown uses elapsed time.', timerSeconds: seconds }] } };
   const url = /^(?:open|show|bring up)\s+(https:\/\/\S+)$/i.exec(clean)?.[1];
   if (url && safeUrl(url)) return { kind: 'answer', answer: { speech: 'Here’s the page.', cubes: [{ title: new URL(url).hostname, summary: url, detail: 'Website supplied in your request.', link: { label: 'View page', url }, page: { url, text: '' } }] } };
   const query = /^(?:search(?: the web)?(?: for)?|look up|find pages (?:about|for))\s+(.+)$/i.exec(clean)?.[1];
