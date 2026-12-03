@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## ONYX additions
+- Accounts are required: `/` redirects signed-out visitors to `/auth`; per-user settings (voice, edges/orb display, proactive) live in `public.profiles` because they must follow the user across devices.
+- The Live voice is chosen per call via `/api/live?voice=` and validated against `LIVE_VOICES` on the server, because the voice is fixed per session and clients must not inject arbitrary values.
+- Proactive talk is a client `app.nudge` after 30s of silence, rate-limited in the relay (25s gap, 8 per call) so it cannot run up voice costs.
+- Hand poses (point/knuckle/fist/open) and the 67 gesture are pure rules in `src/lib/gestures.ts`; a pose acts only after `IntentTracker` sees it held steadily on a near hand, so accidental movements are ignored.
+- Timer length is taken from the user's own words (`timerSecondsFromSpeech`) when present, overriding the model, because the model mis-sized timers.
+- Windows keep below `TOP_SAFE` so nothing hides under the top status bar.
