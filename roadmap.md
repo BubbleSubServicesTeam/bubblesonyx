@@ -1,11 +1,12 @@
 # ONYX
-- [x] Import project, rename to ONYX, new backend and keys
-- [x] Required accounts + sign-in page
-- [x] Black & white edge glow / black orb setting, voice choice, proactive check-ins
-- [x] Point-to-resize, knuckle draw, fist idle, 67 gesture, intent gating, timer fix, top cut-off fix
-- [x] Existing Firecrawl web search linked
-- [x] Pure black background and unclipped sign-in/settings
-- [x] Expanded voice choices with Southern male identified
-- [x] Visible answers, accurate timers, cited Tavily search
-- [x] Ambient sounds and meaningful-only proactive speech with quiet control
-- [ ] Verify real voice, camera gestures on a real device (sandbox has no camera/mic)
+- [x] Earlier rounds: import, accounts, glow/orb, gestures, timers, voices, cited search, sounds, quiet mode
+- [x] Cooler monochrome edges, square pure-black orb, voice-only (no typing)
+- [x] On-screen Spotify / Apple Music / TIDAL / YouTube players; YouTube story full-screen
+- [x] ONYX stays on (auto-reopens when the line drops)
+- [x] New Tavily key connected
+- [ ] Bubble sign-in — waiting on Bubble app address, client ID and secret
+- [ ] Gmail and WhatsApp — next round (user connects their accounts)
+- [ ] Realistic image generation on camera (goat on head) — next round
+- [ ] Voice credits: workspace AI balance must be topped up (not a key issue)
+- Not possible: iMessage, Alexa, Ring (no public access); GitHub sign-in (not a supported sign-in option); controlling the Spotify app on your computer
+- [ ] Verify voice/camera on a real device
