@@ -1,4 +1,4 @@
-export type AnswerCube = { title: string; summary: string; detail: string; emoji?: string; bullets?: string[]; stat?: { value: string; label: string }; link?: { label: string; url: string }; page?: { url: string; text: string }; timerSeconds?: number; sound?: import('./onyx-behavior').AmbientSound; citations?: { title: string; url: string }[] };
+export type AnswerCube = { title: string; summary: string; detail: string; emoji?: string; bullets?: string[]; stat?: { value: string; label: string }; link?: { label: string; url: string }; page?: { url: string; text: string }; timerSeconds?: number; sound?: import('./onyx-behavior').AmbientSound; citations?: { title: string; url: string }[]; media?: { provider: 'spotify' | 'apple' | 'tidal' | 'youtube'; src: string }; story?: boolean };
 export type CubePosition = { x: number; y: number; width: number };
 export type Landmark = { x: number; y: number; z: number };
 export function cubeArguments(input: unknown): AnswerCube[] {
@@ -12,6 +12,7 @@ export function cubeArguments(input: unknown): AnswerCube[] {
     const ln = c['link'] as Record<string, unknown> | null; if (ln && typeof ln['label'] === 'string' && typeof ln['url'] === 'string' && safeUrl(ln['url'])) out.link = { label: ln['label'].slice(0, 60), url: ln['url'] };
     const pg = c['page'] as Record<string, unknown> | null; if (pg && typeof pg['url'] === 'string' && safeUrl(pg['url']) && typeof pg['text'] === 'string') out.page = { url: pg['url'], text: pg['text'].slice(0, 6000) };
     const t = c['timer_seconds'] ?? c['timerSeconds']; if (typeof t === 'number' && Number.isInteger(t) && t > 0 && t <= 86400) out.timerSeconds = t;
+    const mu = c['media_url'] ?? c['mediaUrl']; if (typeof mu === 'string') { const m = mediaEmbed(mu); if (m) { out.media = m; if (c['story'] === true && m.provider === 'youtube') out.story = true; } }
     if (c['sound'] === 'rain' || c['sound'] === 'ocean' || c['sound'] === 'wind') out.sound = c['sound'];
     if (Array.isArray(c['citations'])) out.citations = c['citations'].flatMap((value: unknown) => {
       if (!value || typeof value !== 'object' || !('title' in value) || !('url' in value) || typeof value.title !== 'string' || typeof value.url !== 'string' || !safeUrl(value.url)) return [];
@@ -93,4 +94,28 @@ export function pointResize(original: { width: number; height?: number }, dx: nu
   const width = Math.round(Math.min(Math.max(180, original.width + dx), Math.max(180, stageW - 16)));
   const height = Math.round(Math.min(Math.max(140, (original.height ?? baseHeight) + dy), Math.max(140, stageH - TOP_SAFE - 16)));
   return { width, height };
+}
+/** Turns a Spotify, Apple Music, Tidal or YouTube link into a player address that can sit inside the page. */
+export function mediaEmbed(raw: string): { provider: 'spotify' | 'apple' | 'tidal' | 'youtube'; src: string } | null {
+  let u: URL; try { u = new URL(raw); } catch { return null; }
+  if (u.protocol !== 'https:') return null;
+  const h = u.hostname.replace(/^www\.|^m\.|^music\./, '');
+  const parts = u.pathname.split('/').filter(Boolean);
+  if (h === 'open.spotify.com' || u.hostname === 'open.spotify.com') {
+    const i = parts.findIndex(p => ['track', 'album', 'playlist', 'artist', 'episode', 'show'].includes(p));
+    if (i < 0 || !parts[i + 1]) return null;
+    return { provider: 'spotify', src: `https://open.spotify.com/embed/${parts[i]}/${parts[i + 1]}` };
+  }
+  if (u.hostname === 'music.apple.com') return { provider: 'apple', src: `https://embed.music.apple.com${u.pathname}${u.search}` };
+  if (h === 'tidal.com' || h === 'listen.tidal.com') {
+    const i = parts.findIndex(p => ['track', 'album', 'playlist', 'video'].includes(p));
+    if (i < 0 || !parts[i + 1]) return null;
+    return { provider: 'tidal', src: `https://embed.tidal.com/${parts[i]}s/${parts[i + 1]}` };
+  }
+  let id: string | null = null, list = u.searchParams.get('list');
+  if (h === 'youtube.com') id = u.pathname === '/watch' ? u.searchParams.get('v') : parts[0] === 'shorts' || parts[0] === 'embed' ? parts[1] ?? null : null;
+  if (u.hostname === 'youtu.be') id = parts[0] ?? null;
+  if (id && /^[\w-]{6,20}$/.test(id)) return { provider: 'youtube', src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1${list ? `&list=${encodeURIComponent(list)}` : ''}` };
+  if (list && h === 'youtube.com') return { provider: 'youtube', src: `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(list)}&autoplay=1` };
+  return null;
 }

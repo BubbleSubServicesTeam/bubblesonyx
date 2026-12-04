@@ -1,9 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type PointerEvent, type FormEvent } from 'react';
-import { Play, Settings, Eraser, ArrowUp } from 'lucide-react';
-import { useServerFn } from '@tanstack/react-start';
-import { askOnyx } from '@/lib/onyx-answer.functions';
-import { Input } from '@/components/ui/input';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Play, Settings, Eraser } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { supabase } from '@/integrations/supabase/client';
 import { useSession, useOnyxSettings } from '@/hooks/use-onyx-account';
@@ -42,8 +39,8 @@ function OnyxWorkspace({ userId }: { userId: string }) {
   const { settings, update } = useOnyxSettings(userId);
   const [showSettings, setShowSettings] = useState(false);
   const lastUserText = useRef('');
-  const [question, setQuestion] = useState(''), [quiet, setQuiet] = useState(false);
-  const ask = useServerFn(askOnyx);
+  const [quiet, setQuiet] = useState(false);
+  const alwaysOn = useRef(false), restarts = useRef(0);
   const displayed = useRef(new Set<string>());
   const pointDrag = useRef<{ id: string; x: number; y: number; width: number; height?: number | undefined } | null>(null);
   const draw = useRef<HTMLCanvasElement>(null), lastInk = useRef<{ x: number; y: number; at: number } | null>(null);
@@ -85,21 +82,12 @@ function OnyxWorkspace({ userId }: { userId: string }) {
       return [...retained, ...result.map((c, i) => ({ ...c, id: crypto.randomUUID(), x: 12 + (i + retained.length) % columns * (width + 18), y: TOP_SAFE + 4 + Math.floor((i + retained.length) / columns) * 290, width, expanded: false }))];
     });
   }
-  async function submitQuestion(event: FormEvent) {
-    event.preventDefault(); if (!question.trim() || pending) return;
-    const text = question.trim(); setPending(true); setAnswerError('');
-    try {
-      const answer = await ask({ data: { text } });
-      displayAnswers(answer.cubes); setCaption(answer.speech); setSpeaker('synaps'); setQuestion('');
-    } catch (error) { setAnswerError(error instanceof Error ? error.message : 'The answer could not finish.'); }
-    finally { setPending(false); }
-  }
   function onEvent(event: LiveEvent) {
     if (event.type === 'app.quiet') {
       const isQuiet = event['quiet'] === true; setQuiet(isQuiet);
       if (voice.audioRef.current) voice.audioRef.current.muted = isQuiet;
     }
-    if (event.type === 'gateway.session.created') { setCreated(true); setUsage(15); }
+    if (event.type === 'gateway.session.created') { setCreated(true); setUsage(15); restarts.current = 0; }
     if (event.type === 'session.usage.updated' || event.type === 'session.closed') {
       const seconds = event.usage?.seconds;
       if (typeof seconds === 'number' && Number.isFinite(seconds)) setUsage(billableSeconds(seconds));
@@ -122,7 +110,7 @@ function OnyxWorkspace({ userId }: { userId: string }) {
       captionRef.current = { speaker: who, text: next, end: Math.max(previous.end, end) };
       setSpeaker(who); setCaption(next);
       if (who === 'you') lastUserText.current = next;
-      if (who === 'you' && endPhrase(next)) { setTimeout(() => { if (callRef.current.status === 'connected' || callRef.current.status === 'connecting') { flash('Goodbye 👋'); callRef.current.stop(); } }, 1200); }
+      if (who === 'you' && endPhrase(next)) { setTimeout(() => { if (callRef.current.status === 'connected' || callRef.current.status === 'connecting') { flash('Goodbye 👋'); alwaysOn.current = false; callRef.current.stop(); } }, 1200); }
       if (who === 'you' && reactedRef.current !== next.slice(0, 20)) { const emoji = reactionFor(next); if (emoji) { reactedRef.current = next.slice(0, 20); setReaction({ emoji, key: Date.now() }); } }
     }
     if (['app.stopping', 'app.closed'].includes(event.type)) setPending(false);
@@ -132,8 +120,14 @@ function OnyxWorkspace({ userId }: { userId: string }) {
   const canStart = voice.status === 'idle' || voice.status === 'closed';
   const callRef = useRef({ canStart, status: voice.status, start: voice.start, stop: voice.stop });
   callRef.current = { canStart, status: voice.status, start: voice.start, stop: voice.stop };
-  function startCall() { setQuiet(false); if (voice.audioRef.current) voice.audioRef.current.muted = false; setCaption(''); captionRef.current = { speaker: '', text: '', end: 0 }; setUsage(null); setCreated(false); setAnswerError(''); voice.start(); }
-  useSpaceTalk({ canStart, status: voice.status, start: startCall, setMuted: voice.setMuted });
+  function startCall(resume = false) { alwaysOn.current = true; if (!resume) restarts.current = 0; setQuiet(false); if (voice.audioRef.current) voice.audioRef.current.muted = false; setCaption(''); captionRef.current = { speaker: '', text: '', end: 0 }; setUsage(null); setCreated(false); setAnswerError(''); voice.start(); }
+  // ONYX stays on: when the connection ends on its own (inactivity, network), reopen it until the user stops it.
+  useEffect(() => {
+    if (voice.status !== 'closed' || !alwaysOn.current || restarts.current >= 5) return;
+    const t = setTimeout(() => { restarts.current += 1; startCall(true); }, 1500 * (restarts.current + 1));
+    return () => clearTimeout(t);
+  }, [voice.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useSpaceTalk({ canStart, status: voice.status, start: () => startCall(), setMuted: voice.setMuted });
   function expand(id: string) { setCubes(list => list.map(c => c.id === id ? { ...c, expanded: !c.expanded } : c)); }
   function move(x: number, y: number, span?: number) {
     const current = drag.current, bounds = stage.current?.getBoundingClientRect();
@@ -224,7 +218,7 @@ function OnyxWorkspace({ userId }: { userId: string }) {
   useEffect(() => { const fit = () => { const c = draw.current, b = stage.current?.getBoundingClientRect(); if (c && b) { c.width = b.width; c.height = b.height; } }; fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit); }, []);
   useEffect(() => { if (!sixSeven) return; const t = setTimeout(() => setSixSeven(0), 2600); return () => clearTimeout(t); }, [sixSeven]);
   const camera = useCameraGestures(handFrame, () => {
-    if (callRef.current.canStart) { startedAt.current = performance.now(); flash('Snap — listening. Say "stop" or "goodbye" to end'); setCaption(''); callRef.current.start(); }
+    if (callRef.current.canStart) { startedAt.current = performance.now(); flash('Snap — listening. Say "stop" or "goodbye" to end'); setCaption(''); alwaysOn.current = true; callRef.current.start(); }
   }, armed, clearScreen, canStart, () => setSixSeven(Date.now()));
   function clearScreen() { flash('👋 Cleared'); clearInk(); drag.current = null; setCubes([]); setPage(null); setCaption(''); setReaction(null); setAnswerError(''); }
   useEffect(() => { void camera.enable(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -243,11 +237,11 @@ function OnyxWorkspace({ userId }: { userId: string }) {
     event.preventDefault(); drag.current = { id: cube.id, x: event.clientX - rect.left, y: event.clientY - rect.top, original: { ...cube }, resize, source: 'pointer', moved: 0 };
   }
   const live = voice.status === 'connected' || voice.status === 'connecting';
-  async function signOut() { if (!canStart) voice.stop(); await supabase.auth.signOut(); }
+  async function signOut() { alwaysOn.current = false; if (!canStart) voice.stop(); await supabase.auth.signOut(); }
   const edges = settings.visual_mode === 'edges';
   function orbClick() {
     if (canStart) { if (!camera.enabled) void camera.enable(); startCall(); }
-    else if (voice.status !== 'stopping') voice.stop();
+    else if (voice.status !== 'stopping') { alwaysOn.current = false; voice.stop(); }
   }
   return <main className="bare-stage" ref={stage}>
     <time className="onyx-clock">{clock}</time>
@@ -261,17 +255,13 @@ function OnyxWorkspace({ userId }: { userId: string }) {
     {reaction && <div key={reaction.key} className="reaction-emoji" aria-hidden="true">{reaction.emoji}</div>}
     <div ref={cursor} className={`hand-cursor ${handVisible && camera.enabled ? 'visible' : ''}`}><div /></div>
     <div ref={cursor2} className={`hand-cursor hand-cursor-2 ${handVisible && camera.enabled ? 'visible' : ''}`}><div /></div>
-    {(voice.error || camera.error || answerError) && <div className="workspace-error" role="alert">{voice.error || camera.error || answerError}</div>}
+    {((alwaysOn.current ? '' : voice.error) || camera.error || answerError) && <div className="workspace-error" role="alert">{(alwaysOn.current ? '' : voice.error) || camera.error || answerError}</div>}
     {sixSeven > 0 && <div key={sixSeven} className="six-seven" aria-live="polite"><span>6</span><span>7</span></div>}
     <div className="onyx-corner">
       <Button size="icon" variant="ghost" className="liquid-glass" aria-label="Clear drawing" title="Clear drawing" onClick={clearInk}><Eraser /></Button>
       <Button size="icon" variant="ghost" className="liquid-glass" aria-label="Settings" title="Settings" onClick={() => setShowSettings(v => !v)}><Settings /></Button>
     </div>
     {showSettings && <SettingsPanel settings={settings} onChange={update} onClose={() => setShowSettings(false)} onSignOut={() => void signOut()} inCall={!canStart} />}
-    <form className="onyx-composer" onSubmit={event => void submitQuestion(event)}>
-      <Input aria-label="Ask ONYX" placeholder="Ask ONYX…" value={question} onChange={e => setQuestion(e.target.value)} />
-      <Button type="submit" size="icon" aria-label="Send question" title="Send question" disabled={pending || !question.trim()}><ArrowUp /></Button>
-    </form>
     {edges ? <Button ref={orbRef} type="button" className={`talk-pill ${live ? 'live' : ''}`} onClick={orbClick}>{canStart ? 'Talk to ONYX' : voice.status === 'connecting' ? 'Connecting…' : 'End conversation'}</Button> :
     <Button ref={orbRef} type="button" className={`side-orb ${live || pending ? 'live' : ''}`} aria-label={canStart ? 'Start talking' : 'Stop talking'} title={canStart ? 'Tap to talk' : 'Tap to stop'} onClick={orbClick}><Orb active={voice.status === 'connected' || pending} /></Button>}
     {voice.playbackBlocked && <Button className="liquid-glass absolute bottom-6 left-1/2 -translate-x-1/2 z-30" onClick={voice.resumePlayback}><Play />Play voice</Button>}

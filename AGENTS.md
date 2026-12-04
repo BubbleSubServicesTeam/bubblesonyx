@@ -41,3 +41,6 @@ use the editor.
 - Timers use deadline-based wall-clock seconds and retain their component identity across answers to avoid accelerated or restarted countdowns.
 - Tavily search runs server-side through its linked connector and carries verified source URLs into answer citations; no credentials enter browser code.
 - Ambient sounds are generated locally with Web Audio and stopped on unmount to avoid external media dependencies or paid generation.
+- Music and story playback shows official Spotify/Apple Music/TIDAL/YouTube embed players built by `mediaEmbed`, because only those hosts' embed URLs load inside the page; no direct device playback control.
+- No typed input in the workspace: ONYX is voice-only by product decision.
+- The voice session auto-reopens (bounded retries) when it ends without the user stopping it, so ONYX stays available continuously.
