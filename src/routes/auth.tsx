@@ -43,6 +43,18 @@ function AuthPage() {
     const r = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin });
     if (r.error) setMsg({ text: r.error.message ?? 'Sign-in failed', error: true });
   }
+  async function bubble() {
+    setMsg(null); setBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'custom:app-oidc',
+        options: { redirectTo: `${window.location.origin}/auth` },
+      });
+      if (error) setMsg({ text: 'Bubble sign-in could not start. Its secure sign-in setup may not be ready yet.', error: true });
+    } catch {
+      setMsg({ text: 'Bubble sign-in could not start. Please try again later.', error: true });
+    } finally { setBusy(false); }
+  }
   return <main className="onyx-auth">
     <section className="onyx-auth-card">
       <h1 className="onyx-wordmark">ONYX</h1>
@@ -61,6 +73,7 @@ function AuthPage() {
       <div className="grid gap-2">
         <Button type="button" className="onyx-google" onClick={() => void social('google')}><GoogleLogo />Continue with Google</Button>
         <Button type="button" variant="outline" className="onyx-ghost" onClick={() => void social('lovable')}><LovableMark />Continue with Lovable</Button>
+        <Button type="button" variant="outline" className="onyx-ghost" disabled={busy} onClick={() => void bubble()}>Continue with Bubble</Button>
       </div>
     </section>
   </main>;

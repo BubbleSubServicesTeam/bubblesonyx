@@ -44,3 +44,4 @@ use the editor.
 - Music and story playback shows official Spotify/Apple Music/TIDAL/YouTube embed players built by `mediaEmbed`, because only those hosts' embed URLs load inside the page; no direct device playback control.
 - No typed input in the workspace: ONYX is voice-only by product decision.
 - The voice session auto-reopens (bounded retries) when it ends without the user stopping it, so ONYX stays available continuously.
+- Bubble sign-in uses Cloud's custom OIDC provider with a same-origin public `/auth` return address; configure its issuer and credentials in Cloud Auth settings rather than project secrets to keep account validation managed.

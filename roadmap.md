@@ -4,7 +4,7 @@
 - [x] On-screen Spotify / Apple Music / TIDAL / YouTube players; YouTube story full-screen
 - [x] ONYX stays on (auto-reopens when the line drops)
 - [x] New Tavily key connected
-- [ ] Bubble sign-in — waiting on Bubble app address, client ID and secret
+- [ ] Bubble sign-in — button added and issuer discovery verified (token, user-info and signing keys included); waiting on owner enabling OIDC and saving credentials in Cloud Auth settings, plus registering its callback in Bubble
 - [ ] Gmail and WhatsApp — next round (user connects their accounts)
 - [ ] Realistic image generation on camera (goat on head) — next round
 - [ ] Voice credits: workspace AI balance must be topped up (not a key issue)
